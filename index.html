@@ -3,12 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Mushaf Ali Mir — computer science student building toward ML systems research through neural networks, computer vision, and Linux systems projects.">
+  <meta name="description" content="Mushaf Ali Mir: computer science undergraduate at FAST-NUCES Karachi working on ML systems and efficient inference, and on where machine learning meets the operating system.">
   <meta name="theme-color" content="#0e2a45">
-  <title>Mushaf Ali Mir — ML Systems & Computer Science</title>
+  <meta property="og:title" content="Mushaf Ali Mir: ML Systems & Efficient Inference">
+  <meta property="og:description" content="Projects and writing on efficient inference, fine-tuning with systems measurements, and ML at the operating-system security boundary.">
+  <meta property="og:type" content="website">
+  <title>Mushaf Ali Mir: ML Systems & Efficient Inference</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
@@ -21,7 +24,8 @@
       <div class="nav-links">
         <a href="#about">About</a>
         <a href="#projects">Projects</a>
-        <a href="blog.html">Learning notes</a>
+        <a href="blog.html">Writing</a>
+        <a href="#leadership">Activities</a>
         <a href="https://github.com/RED-Mushaf-Ali-Mir" target="_blank" rel="noreferrer">GitHub</a>
         <a class="nav-cta" href="mailto:mushafalimir49@gmail.com">Email me</a>
       </div>
@@ -32,117 +36,275 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-content">
         <div>
-          <p class="eyebrow">Computer Science · ML Systems</p>
-          <h1 id="hero-title">Building AI from first principles.</h1>
-          <p class="hero-copy">I’m Mushaf, a CS student interested in what happens beneath the model: gradients, architectures, operating systems, and the engineering that makes machine learning efficient.</p>
+          <p class="eyebrow">ML Systems · Efficient Inference</p>
+          <h1 id="hero-title">Making models <em>cheaper to run</em>, without changing what they compute.</h1>
+          <p class="hero-copy">I’m Mushaf, a computer science undergraduate at FAST-NUCES Karachi. I study what a model really costs to run, and what happens where ML meets the operating system: authentication, privilege boundaries, and the point where a model’s decision becomes a security decision.</p>
           <div class="hero-actions">
-            <a class="button" href="#projects">Explore my work <span aria-hidden="true">↓</span></a>
-            <a class="button secondary" href="blog.html">Read learning notes</a>
+            <a class="button" href="#projects">See current work <span aria-hidden="true">↓</span></a>
+            <a class="button secondary" href="blog.html">Read my writing</a>
           </div>
+          <ul class="hero-links">
+            <li><a href="https://github.com/RED-Mushaf-Ali-Mir" target="_blank" rel="noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/mushaf-ali-mir-6a32b6295" target="_blank" rel="noreferrer">LinkedIn</a></li>
+            <li><a href="https://huggingface.co/spaces/RED-MARK" target="_blank" rel="noreferrer">Hugging Face</a></li>
+            <li><a href="mailto:mushafalimir49@gmail.com">Email</a></li>
+          </ul>
         </div>
         <div class="portrait-wrap">
           <div class="portrait-frame">
-            <img src="https://github.com/RED-Mushaf-Ali-Mir.png?size=800" alt="Mushaf Ali Mir" onerror="this.src='assets/profile-placeholder.svg'">
+            <img src="https://github.com/RED-Mushaf-Ali-Mir.png?size=800" alt="Portrait of Mushaf Ali Mir" width="280" height="350" onerror="this.src='assets/profile-placeholder.svg'">
           </div>
-          <p class="portrait-note">Karachi · Pakistan</p>
+          <p class="portrait-note">Karachi, Pakistan</p>
         </div>
       </div>
     </section>
 
     <div class="page">
+      <!-- ============ ABOUT ============ -->
       <section class="section" id="about">
         <div class="section-head">
-          <div><p class="kicker">About</p><h2>Curious about the whole stack.</h2></div>
-          <p class="section-intro">My goal is to grow into ML systems research: understanding models deeply, then making them faster, cheaper, and reliable enough to matter outside a notebook.</p>
+          <div><p class="kicker">About</p><h2>Measure first, then make it cheaper.</h2></div>
+          <p class="section-intro">My research interest is ML systems: the cost of running a model, and how to lower it while keeping the computation the same. I am also interested in the security questions that come up when a model makes decisions inside the operating system.</p>
         </div>
         <div class="about-grid">
           <div class="about-copy">
-            <p class="lead">I learn best by rebuilding the mechanism, testing it, and writing down the part that finally made it click.</p>
-            <p>That approach has taken me from a scalar automatic-differentiation engine to character language models, recurrent networks, convolutional architectures, a decoder-only Transformer, and a Linux process tracer built around <code>ptrace</code>.</p>
-            <p>These notes are not polished claims of mastery. They are a record of implementation: the equations, shapes, failure cases, debugging decisions, and connections I want to remember.</p>
-            <div class="skill-row" aria-label="Technologies">
-              <span class="pill">Python</span><span class="pill">PyTorch</span><span class="pill">TensorFlow / Keras</span><span class="pill">C / C++</span><span class="pill">Linux</span><span class="pill">React</span><span class="pill">PostgreSQL</span>
-            </div>
+            <p class="lead">I learn by rebuilding the mechanism, checking that it is correct, then measuring what it costs.</p>
+            <p>My recent work follows that pattern. I implemented a KV cache for multi-head attention and checked it against full attention. I folded the layers of a trained MLP into a cheaper but equivalent computation and benchmarked it. I am now fine-tuning a 0.5B-parameter model with a baseline and a measured pilot run before the full training.</p>
+            <p>The other half of my work sits lower in the stack. I wrote a <code>ptrace</code>-based process tracer, I am leading a team building a load balancer with health checks, and I am connecting a face-verification model to Linux <code>sudo</code> through a PAM module I am writing in C.</p>
+            <ol class="interest-list">
+              <li><span>i.</span><div><strong>Efficient inference</strong><small>KV caching, layer folding, and measuring throughput, memory and utilisation instead of guessing.</small></div></li>
+              <li><span>ii.</span><div><strong>Where ML meets the OS</strong><small>Authentication, privilege boundaries, and how a model’s output becomes a security decision.</small></div></li>
+              <li><span>iii.</span><div><strong>The systems underneath</strong><small>Processes, syscalls, signals, event loops, and routing requests across servers.</small></div></li>
+            </ol>
           </div>
-          <ol class="focus-list">
-            <li><span>01</span><div><strong>Neural foundations</strong><small>Backpropagation, language modeling, sequence learning, and attention from scratch.</small></div></li>
-            <li><span>02</span><div><strong>Computer vision</strong><small>Convolutions, residual networks, object detection, IoU, NMS, and segmentation.</small></div></li>
-            <li><span>03</span><div><strong>Systems thinking</strong><small>Processes, syscalls, signals, profiling, and the software beneath model execution.</small></div></li>
-          </ol>
+          <aside>
+            <div class="facts">
+              <h3>BS Computer Science</h3>
+              <p class="facts-sub">FAST National University of Computer and Emerging Sciences (FAST-NUCES), Karachi</p>
+              <dl>
+                <dt>Expected</dt><dd>June 2028</dd>
+                <dt>Honours</dt><dd>Gold Medal (Fall 2024), Silver Medal (Spring 2025), Dean’s Honor List four semesters</dd>
+              </dl>
+              <ul>
+                <li>Operating Systems, Computer Networks</li>
+                <li>Artificial Intelligence, Database Systems</li>
+                <li>Data Structures, Linear Algebra (A+)</li>
+              </ul>
+            </div>
+            <div class="skill-groups" aria-label="Technical skills">
+              <div class="skill-group"><span>Languages</span><div class="skill-row"><span class="pill">Python</span><span class="pill">C</span><span class="pill">C++</span><span class="pill">Java</span><span class="pill">JavaScript</span><span class="pill">SQL</span><span class="pill">x86 MASM</span></div></div>
+              <div class="skill-group"><span>ML</span><div class="skill-row"><span class="pill">PyTorch</span><span class="pill">TensorFlow / Keras</span><span class="pill">Hugging Face</span><span class="pill">NumPy</span><span class="pill">scikit-learn</span><span class="pill">OpenCV</span><span class="pill">Ollama</span></div></div>
+              <div class="skill-group"><span>Systems</span><div class="skill-row"><span class="pill">Linux</span><span class="pill">ptrace</span><span class="pill">PAM</span><span class="pill">Processes &amp; signals</span><span class="pill">Docker</span><span class="pill">Git</span><span class="pill">Make</span></div></div>
+              <div class="skill-group"><span>Other</span><div class="skill-row"><span class="pill">FastAPI</span><span class="pill">React</span><span class="pill">Node / Express</span><span class="pill">PostgreSQL</span></div></div>
+            </div>
+          </aside>
         </div>
       </section>
 
+      <!-- ============ PROJECTS ============ -->
       <section class="section" id="projects">
         <div class="section-head">
-          <div><p class="kicker">Selected work</p><h2>Projects with a reason behind them.</h2></div>
-          <p class="section-intro">Each project answered a question I could not understand by only reading: how gradients travel, how context is represented, or how software crosses into the kernel.</p>
+          <div><p class="kicker">Projects</p><h2>Current work, with the unfinished parts marked.</h2></div>
+          <p class="section-intro">Each project says what is done and tested and what is still in progress. The numbers are ones I measured. Where something has not been measured yet, I say so.</p>
         </div>
-        <div class="project-list">
-          <article class="project-card">
-            <span class="project-number">01 · Language models</span>
-            <h3>Character language models, from counts to attention</h3>
-            <p>A progression from bigram statistics and MLPs to a WaveNet-style hierarchy and decoder-only Transformer, built to compare what each architecture adds.</p>
-            <div class="project-meta"><span>Python · PyTorch</span><a class="project-link" href="https://github.com/RED-Mushaf-Ali-Mir/character-language-models-from-scratch" target="_blank" rel="noreferrer">View repository ↗</a></div>
+
+        <h3 class="subhead">Now in progress</h3>
+        <div class="featured-grid">
+          <article class="feature-card">
+            <div class="card-top"><span class="card-kicker">ML × OS security</span><span class="status progress">In progress</span></div>
+            <h3>Face login for Linux <code>sudo</code></h3>
+            <p>Face verification with OpenCV’s YuNet detector and SFace recognizer, connected to the OS through a PAM module I wrote in C.</p>
+            <ul>
+              <li>One-shot verifier with distinct exit codes; passes took about 1.3–3.1 s on a laptop CPU.</li>
+              <li>The C module runs a root-owned helper via <code>fork</code>/<code>execve</code> with an 8 s <code>pidfd</code> timeout and default-deny result mapping.</li>
+              <li>Found and fixed a privilege-drop bug; afterwards a match through <code>sudo</code> took 1.42 s.</li>
+            </ul>
+            <p class="next"><strong>Next:</strong> liveness checks against photos and replays, a threshold chosen from measured FAR/FRR, and a helper-path trust check. The password still decides for now.</p>
+            <div class="tags"><span class="tag">Python</span><span class="tag">OpenCV</span><span class="tag">C</span><span class="tag">Linux PAM</span></div>
+            <div class="card-links"><a href="posts/pam-face-login.html">Read the write-up →</a><a href="https://github.com/RED-Mushaf-Ali-Mir/linux-face-auth" target="_blank" rel="noreferrer">Repository ↗</a></div>
           </article>
-          <article class="project-card">
-            <span class="project-number">02 · Foundations</span>
-            <h3>Neural network engine from scratch</h3>
-            <p>A small scalar computation engine with dynamic graphs, reverse-mode differentiation, neurons, layers, and gradient-based optimization.</p>
-            <div class="project-meta"><span>Python</span><a class="project-link" href="https://github.com/RED-Mushaf-Ali-Mir/Neural_Net_Implementation" target="_blank" rel="noreferrer">View repository ↗</a></div>
+
+          <article class="feature-card">
+            <div class="card-top"><span class="card-kicker">Fine-tuning · systems</span><span class="status progress">In progress</span></div>
+            <h3>NL2Bash: a 0.5B model that writes bash</h3>
+            <p>Fine-tuning Qwen2.5-0.5B-Instruct to turn an English request into one bash command, in stages (LoRA SFT, then DPO, then GRPO), with systems measurements at each step.</p>
+            <ul>
+              <li>Baseline on 300 test questions: 8.7% exact match, 46.3% same command.</li>
+              <li>LoRA r=16: 8.8M trainable of 494M parameters (about 1.75%).</li>
+              <li>Pilot: 0.722 s/step, about 2,790 tokens/s, 1.57 GB peak VRAM on a T4.</li>
+            </ul>
+            <p class="next"><strong>Next:</strong> batch-size sweep and full training run. There are no post-training scores yet.</p>
+            <div class="tags"><span class="tag">PyTorch</span><span class="tag">TRL</span><span class="tag">PEFT / LoRA</span><span class="tag">Colab T4</span></div>
+            <div class="card-links"><a href="posts/nl2bash-baseline.html">Read the write-up →</a></div>
           </article>
-          <article class="project-card">
-            <span class="project-number">03 · Computer vision</span>
-            <h3>YOLO object-detection pipeline</h3>
-            <p>Decoded model outputs into usable detections with confidence filtering, box conversion, Intersection over Union, and class-aware non-max suppression.</p>
-            <div class="project-meta"><span>TensorFlow · Keras</span><a class="project-link" href="https://github.com/RED-Mushaf-Ali-Mir/YOLO-TensorFlow-Object-Detection" target="_blank" rel="noreferrer">View repository ↗</a></div>
+
+          <article class="feature-card">
+            <div class="card-top"><span class="card-kicker">Networks · team lead</span><span class="status progress">In progress</span></div>
+            <h3>Software load balancer with health checks</h3>
+            <p>A Python asyncio reverse proxy for a three-person Computer Networks project. I lead the team and build the proxy core.</p>
+            <ul>
+              <li>Round robin, least connections and IP-hash, chosen with <code>--algo</code>.</li>
+              <li>Distinct 502 (backend unreachable) and 503 (no healthy backend) responses.</li>
+              <li>Test backends with 0 / 100 / 500 ms delay to simulate uneven servers.</li>
+            </ul>
+            <p class="next"><strong>Next:</strong> active health checks, keep-alive, dynamic weights, an HAProxy comparison and latency benchmarks.</p>
+            <div class="tags"><span class="tag">Python</span><span class="tag">asyncio</span><span class="tag">TCP / HTTP</span><span class="tag">Docker</span></div>
+            <div class="card-links"><a href="posts/asyncio-load-balancer.html">Read the write-up →</a><a href="https://github.com/RED-Mushaf-Ali-Mir/Software-Load-Balancer-With-Health-Checks" target="_blank" rel="noreferrer">Repository ↗</a></div>
           </article>
-          <article class="project-card">
-            <span class="project-number">04 · Linux systems</span>
-            <h3>Mtrace process tracer</h3>
-            <p>A Linux tracing tool using <code>ptrace</code>, register inspection, signal handling, syscall filtering, logging, and an ncurses interface.</p>
-            <div class="project-meta"><span>C · Linux · ncurses</span><a class="project-link" href="https://github.com/RED-Mushaf-Ali-Mir/Custom-Process-Tracer-With-Ptrace-Mtrace-" target="_blank" rel="noreferrer">View repository ↗</a></div>
+        </div>
+
+        <h3 class="subhead">ML systems &amp; research</h3>
+        <div class="work-list">
+          <article class="work-item">
+            <div>
+              <h3>Transformer inference: KV-cache implementation and verification</h3>
+              <p>Implemented key–value caching for multi-head attention, so autoregressive decoding reuses past keys and values instead of recomputing the whole sequence.</p>
+              <p class="metric">Cached and full attention matched within 5.96×10⁻⁸ (single-token) and 1.19×10⁻⁷ (chunked forward passes).</p>
+            </div>
+            <div class="work-side"><span class="status done">Done</span><span class="stack">Python · PyTorch</span></div>
           </article>
-          <article class="project-card">
-            <span class="project-number">05 · NLP</span>
-            <h3>Sentiment analysis with DistilBERT</h3>
-            <p>A practical fine-tuning and inference project using review datasets, Hugging Face tooling, and a public interactive demo.</p>
-            <div class="project-meta"><span>Transformers · Hugging Face</span><a class="project-link" href="https://huggingface.co/spaces/RED-MARK" target="_blank" rel="noreferrer">Open demo ↗</a></div>
+          <article class="work-item">
+            <div>
+              <h3>Layer folding for faster MLP inference</h3>
+              <p>Folded the layers of a trained MLP language model into a cheaper computation that is algebraically equivalent, then checked equivalence and benchmarked it on CPU.</p>
+              <p class="metric">Validation loss unchanged to 7 decimal places; largest logit difference 2.86×10⁻⁶; no top-1 prediction changed. Measured ≈4.3× speedup at batch size 8 in one benchmark round.</p>
+            </div>
+            <div class="work-side"><span class="status done">Done</span><span class="stack">Python · PyTorch</span><a href="https://github.com/RED-Mushaf-Ali-Mir/mlp-inference-study" target="_blank" rel="noreferrer">Repository ↗</a></div>
           </article>
-          <article class="project-card">
-            <span class="project-number">06 · Full stack</span>
-            <h3>FAST Student Hub</h3>
-            <p>A student platform for courses, past papers, teacher feedback, and GPA planning, backed by a relational PostgreSQL data model.</p>
-            <div class="project-meta"><span>React · Express · PostgreSQL</span><a class="project-link" href="https://github.com/RED-Mushaf-Ali-Mir" target="_blank" rel="noreferrer">GitHub profile ↗</a></div>
+          <article class="work-item">
+            <div>
+              <h3>Language models from scratch</h3>
+              <p>A progression of character-level models (bigram, MLP, a batch-normalised modular MLP, and a WaveNet-style hierarchy), measuring at each step what extra context, better initialisation and depth actually improve. Then a decoder-only Transformer, and a scalar autograd engine with reverse-mode differentiation.</p>
+            </div>
+            <div class="work-side"><span class="status done">Done</span><span class="stack">Python · PyTorch</span><a href="https://github.com/RED-Mushaf-Ali-Mir/character-language-models" target="_blank" rel="noreferrer">Char models ↗</a><a href="https://github.com/RED-Mushaf-Ali-Mir/Generative-Pre-trained-Transformer-" target="_blank" rel="noreferrer">Transformer ↗</a><a href="https://github.com/RED-Mushaf-Ali-Mir/Neural_Net_Implementation" target="_blank" rel="noreferrer">Autograd engine ↗</a></div>
+          </article>
+        </div>
+
+        <h3 class="subhead">Systems</h3>
+        <div class="work-list">
+          <article class="work-item">
+            <div>
+              <h3>Mtrace: Linux process tracer</h3>
+              <p>An strace-style tool in C, built on <code>ptrace</code>, that intercepts system calls, reads registers, handles signals, filters syscalls, writes timestamped trace logs, and shows them in an interactive ncurses interface.</p>
+            </div>
+            <div class="work-side"><span class="status done">Done</span><span class="stack">C · ptrace · ncurses</span><a href="posts/mini-strace.html">Write-up →</a><a href="https://github.com/RED-Mushaf-Ali-Mir/Custom-Process-Tracer-With-Ptrace-Mtrace-" target="_blank" rel="noreferrer">Repository ↗</a></div>
+          </article>
+        </div>
+
+        <h3 class="subhead">Computer vision &amp; applied AI</h3>
+        <div class="work-list">
+          <article class="work-item">
+            <div>
+              <h3>CNN architectures</h3>
+              <p>ResNet-50 residual blocks for hand-sign classification; MobileNetV2 transfer learning with fine-tuning; YOLO post-processing (score filtering, box conversion, IoU, non-max suppression); a U-Net for semantic segmentation; FaceNet-style triplet-loss verification; and neural style transfer with VGG-19.</p>
+            </div>
+            <div class="work-side"><span class="status done">Done</span><span class="stack">TensorFlow · Keras</span><a href="posts/yolo.html">YOLO write-up →</a><a href="https://github.com/RED-Mushaf-Ali-Mir/YOLO-TensorFlow-Object-Detection" target="_blank" rel="noreferrer">YOLO repository ↗</a></div>
+          </article>
+          <article class="work-item">
+            <div>
+              <h3>Second Harvest: offline AI assistant</h3>
+              <p>A web app that reads a free-text meal description, finds the foods and saved scraps it mentions, and suggests what could be grown. It runs Gemma 2 2B locally on CPU through Ollama and calls no external AI API. Entered in the DEV Hacktoberfest Open-Source AI Challenge.</p>
+            </div>
+            <div class="work-side"><span class="status done">Done</span><span class="stack">FastAPI · Ollama · Gemma 2 2B</span><a href="https://github.com/RED-Mushaf-Ali-Mir/second-harvest" target="_blank" rel="noreferrer">Repository ↗</a></div>
+          </article>
+          <article class="work-item">
+            <div>
+              <h3>DistilBERT sentiment analyzer</h3>
+              <p>Fine-tuned DistilBERT on IMDb, Yelp and SST-2 reviews and deployed it as a public interactive demo.</p>
+            </div>
+            <div class="work-side"><span class="status done">Done</span><span class="stack">Hugging Face Transformers</span><a href="https://huggingface.co/spaces/RED-MARK" target="_blank" rel="noreferrer">Open demo ↗</a></div>
+          </article>
+        </div>
+
+        <h3 class="subhead">Earlier projects</h3>
+        <div class="work-list">
+          <article class="work-item">
+            <div>
+              <h3>RED-Track StudentHub</h3>
+              <p>A student platform for FAST-NUCES with past papers, teacher reviews and a GPA calculator. Built in React as a database course project, and moved from a NoSQL store to SQL when the requirements changed.</p>
+            </div>
+            <div class="work-side"><span class="stack">React · SQL</span><a href="https://github.com/RED-Mushaf-Ali-Mir/RED-Track-StudentHub" target="_blank" rel="noreferrer">Repository ↗</a></div>
+          </article>
+          <article class="work-item">
+            <div>
+              <h3>ExpenseMate++</h3>
+              <p>An object-oriented C++ expense manager with login, file-based storage and a keyboard-driven console interface.</p>
+            </div>
+            <div class="work-side"><span class="stack">C++</span><a href="https://github.com/RED-Mushaf-Ali-Mir/-ExpenseMate-A-Modern-C-Expense-Management-System" target="_blank" rel="noreferrer">Repository ↗</a></div>
           </article>
         </div>
       </section>
 
+      <!-- ============ WRITING ============ -->
       <section class="section" id="notes">
         <div class="section-head">
-          <div><p class="kicker">Learning notes</p><h2>From implementation to intuition.</h2></div>
-          <p class="section-intro">The homepage stays selective. The full notes archive separates foundations, vision, language models, and systems so it remains easy to browse as it grows.</p>
+          <div><p class="kicker">Writing</p><h2>Notes from building it.</h2></div>
+          <p class="section-intro">Short technical articles. Each explains the ideas in plain words, shows the measurements, and ends with what is still missing.</p>
         </div>
         <div class="blog-preview">
-          <a class="featured-post" href="posts/unet.html">
-            <span class="post-tag">Computer vision</span>
-            <h3>U-Net: keeping detail while learning context</h3>
-            <p>12 September 2026 · 7 min read</p>
+          <a class="featured-post" href="posts/pam-face-login.html">
+            <span class="post-tag">Systems · Security</span>
+            <h3>Teaching sudo to recognise my face: writing a PAM module in C</h3>
+            <p class="excerpt">Embeddings and cosine similarity, how PAM loads a module into sudo, running a helper safely with fork/execve, and the privilege-drop bug that sent Python back to my own user.</p>
+            <p class="when">6 December 2026 · 10 min read</p>
           </a>
           <div class="post-list">
-            <a class="post-row" href="posts/yolo.html"><span class="post-date">05 Sep</span><span><h3>YOLO, IoU, and non-max suppression</h3><p>Turning dense predictions into clean detections.</p></span><span class="arrow">→</span></a>
-            <a class="post-row" href="posts/resnet.html"><span class="post-date">29 Aug</span><span><h3>Why residual connections help deep networks</h3><p>Identity mappings, vanishing gradients, and ResNet-50.</p></span><span class="arrow">→</span></a>
-            <a class="post-row" href="posts/cnn-foundations.html"><span class="post-date">21 Aug</span><span><h3>Convolutions without the mystery</h3><p>Kernels, padding, stride, channels, and pooling.</p></span><span class="arrow">→</span></a>
+            <a class="post-row" href="posts/nl2bash-baseline.html"><span class="post-date">06 Dec</span><span><h3>Before fine-tuning, measure</h3><p>A baseline and a pilot run for a 0.5B NL2Bash model.</p></span><span class="arrow" aria-hidden="true">→</span></a>
+            <a class="post-row" href="posts/asyncio-load-balancer.html"><span class="post-date">06 Dec</span><span><h3>A load balancer from a TCP echo server up</h3><p>Blocking vs asyncio, three algorithms, 502 vs 503.</p></span><span class="arrow" aria-hidden="true">→</span></a>
+            <a class="post-row" href="posts/fail-closed.html"><span class="post-date">06 Dec</span><span><h3>Fail closed</h3><p>Security rules I learned building an auth module.</p></span><span class="arrow" aria-hidden="true">→</span></a>
+            <a class="post-row" href="posts/transformer.html"><span class="post-date">15 Sep</span><span><h3>A decoder-only Transformer, one head at a time</h3><p>Causal self-attention and autoregressive generation.</p></span><span class="arrow" aria-hidden="true">→</span></a>
           </div>
         </div>
-        <div class="section-action"><a class="text-link" href="blog.html">Browse all eight learning notes →</a></div>
+        <div class="section-action"><a class="text-link" href="blog.html">Browse all twelve articles →</a></div>
+      </section>
+
+      <!-- ============ LEADERSHIP ============ -->
+      <section class="section" id="leadership">
+        <div class="section-head">
+          <div><p class="kicker">Leadership &amp; activities</p><h2>Outside the coursework.</h2></div>
+          <p class="section-intro">Student leadership, competitions and community work.</p>
+        </div>
+        <div class="lead-grid">
+          <article class="lead-card">
+            <h3>Vice Chair, IEEE Student Branch, FAST-NUCES Karachi</h3>
+            <p class="when">Fall 2026 – present</p>
+            <ul>
+              <li>Plan and run the branch’s technical events and orientation, coordinate its teams, and support membership induction.</li>
+              <li>As Head of the Technical Team for orientation, coordinated the team that built and deployed the event website and interactive games.</li>
+              <li>Automated applicant communication for the Marketing Head selection with Google Apps Script, Sheets and Gmail.</li>
+            </ul>
+          </article>
+          <article class="lead-card">
+            <h3>Competitions &amp; community</h3>
+            <p class="when">Certification: Convolutional Neural Networks, DeepLearning.AI (Coursera)</p>
+            <ul>
+              <li>DevDay 2025 (competitive programming), Procom Debug Duel, and Syscore (finding concurrency and multithreading bugs).</li>
+              <li>Led a five-person team in the MOHxCBS clothing donation drive.</li>
+              <li>Taught mathematics and helped with college applications during a one-week placement at Rana Liaquat Craftsmen Colony.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="contact">
+        <div class="contact">
+          <div>
+            <h2>Working on ML systems?</h2>
+            <p>If you work on efficient inference, ML systems, or the security side of ML, I’d be glad to hear from you. Email is the best way to reach me.</p>
+          </div>
+          <div class="hero-actions">
+            <a class="button" href="mailto:mushafalimir49@gmail.com">Email me</a>
+            <a class="button secondary" href="https://www.linkedin.com/in/mushaf-ali-mir-6a32b6295" target="_blank" rel="noreferrer">LinkedIn</a>
+          </div>
+        </div>
       </section>
     </div>
   </main>
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>© 2026 Mushaf Ali Mir · Built with plain HTML, CSS, and JavaScript.</span>
-      <div class="footer-links"><a href="https://github.com/RED-Mushaf-Ali-Mir">GitHub</a><a href="https://www.linkedin.com/in/mushaf-ali-mir-6a32b6295">LinkedIn</a><a href="https://www.wikiart.org/en/vincent-van-gogh/the-starry-night-1889">Hero art: Van Gogh</a></div>
+      <span>© 2026 Mushaf Ali Mir · Plain HTML and CSS.</span>
+      <div class="footer-links"><a href="https://github.com/RED-Mushaf-Ali-Mir">GitHub</a><a href="https://www.linkedin.com/in/mushaf-ali-mir-6a32b6295">LinkedIn</a><a href="blog.html">Writing</a><a href="https://www.wikiart.org/en/vincent-van-gogh/the-starry-night-1889">Hero art: Van Gogh, The Starry Night</a></div>
     </div>
   </footer>
 </body>
