@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Connecting a face-verification model to Linux sudo with a PAM module written in C: embeddings, PAM control flags, fork/execve, pidfd timeouts and a privilege-drop bug.">
+  <title>Teaching sudo to recognise my face: writing a PAM module in C | Mushaf Ali Mir</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css"><script src="../script.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-nav"><nav class="nav-inner" aria-label="Primary navigation"><a class="brand" href="../index.html"><span class="brand-mark">MM</span><span>Mushaf Ali Mir</span></a><button class="menu-button" type="button" aria-label="Open navigation" aria-expanded="false">☰</button><div class="nav-links"><a href="../index.html#about">About</a><a href="../index.html#projects">Projects</a><a href="../blog.html">Writing</a><a href="https://github.com/RED-Mushaf-Ali-Mir" target="_blank" rel="noreferrer">GitHub</a><a class="nav-cta" href="mailto:mushafalimir49@gmail.com">Email me</a></div></nav></header>
+
+<main class="article-shell" id="main">
+<a class="back-link" href="../blog.html">← All writing</a>
+<article>
+<header class="article-header">
+  <p class="kicker">Systems · Security</p>
+  <h1>Teaching sudo to recognise my face: writing a PAM module in C</h1>
+  <p class="article-deck">A face-verification model gives a score. Connecting that score to <code>sudo</code> without making the machine less safe is mostly a systems problem.</p>
+  <div class="article-meta"><time datetime="2026-12-06">6 December 2026</time><span>10 min read</span><span class="status progress">Project in progress</span></div>
+</header>
+
+<div class="article-body">
+<div class="tldr">
+  <p>In short</p>
+  <ul>
+    <li>Pipeline: YuNet detects the face, SFace turns it into 128 numbers, and cosine similarity compares them with five enrolled samples.</li>
+    <li>A small C PAM module, loaded by <code>sudo</code>, runs a separate root-owned Python helper and trusts only “ran and exited 0”.</li>
+    <li>A real bug: under <code>sudo</code> the helper ran as my normal user, not as root. I proved it with <code>setpriv</code> and fixed it in the child process.</li>
+    <li>Not finished. It cannot detect liveness yet, so a photo could probably fool it. That is why the password still makes the final decision.</li>
+  </ul>
+</div>
+
+<h2>Why build this</h2>
+<p>I am interested in ML systems, and especially in the place where a model’s output turns into a security decision. Face login is a clear example. The model only produces a similarity score. Something then has to turn that score into “let this person run commands as root”. That step is where most of the risk is, and it is not machine learning. It is processes, privileges, file permissions and timeouts.</p>
+
+<h2>The ML side, in plain words</h2>
+<p>Two different problems are involved. <strong>Detection</strong> answers “where is a face in this frame?”. <strong>Recognition</strong> answers “whose face is it?”. I use OpenCV’s YuNet model for detection and its SFace model for recognition, both as ONNX files.</p>
+<ol class="flow" aria-label="Verification pipeline">
+  <li>Webcam frame</li>
+  <li>YuNet<small>find the face + 5 landmarks</small></li>
+  <li>Align<small>rotate and crop using the landmarks</small></li>
+  <li class="gold">SFace<small>128-number embedding, L2-normalised</small></li>
+  <li>Cosine similarity<small>against 5 enrolled embeddings</small></li>
+  <li class="accent">Decision<small>PAM: success, or fall back to password</small></li>
+</ol>
+<p class="figure-note">The verification pipeline, from camera frame to the answer PAM gives <code>sudo</code>.</p>
+<p>SFace maps a face to a vector of 128 numbers called an <em>embedding</em>. It was trained so that two photos of the same person give vectors pointing in nearly the same direction, and photos of different people give vectors pointing in different directions. The 128 numbers do not mean “eye distance” or “nose width”. They are learned coordinates, and only the comparisons between them matter.</p>
+<p>Because the vectors are L2-normalised (scaled to length 1), comparing them is just a dot product:</p>
+<div class="formula">similarity(a, b) = a · b / (‖a‖ ‖b‖) = a · b &nbsp;when ‖a‖ = ‖b‖ = 1</div>
+<p>A score near 1 means the same direction, and a score near 0 means unrelated. Enrollment saves five embeddings, and verification compares a live face against them.</p>
+
+<h3>The parts that are done and tested</h3>
+<ul>
+  <li><code>enroll.py</code> captures 5 samples. It refuses if more than one face is in view, refuses to overwrite an existing enrollment, and saves the embeddings with file mode <code>600</code>. Face embeddings are biometric data, so I never publish them.</li>
+  <li><code>verify.py</code> is a live demo that shows the mean cosine score with 5-frame smoothing.</li>
+  <li><code>face_auth.py</code> is the one-shot check that PAM uses. It needs 3 passing frames in a row before a timeout, and returns distinct exit codes: <code>0</code> match, <code>1</code> no match, <code>2</code> not exactly one face, <code>3</code> error.</li>
+</ul>
+<p>In my tests, passing checks took about <strong>1.3 to 3.1 seconds</strong> on a laptop CPU, with best-frame scores between 0.49 and 0.78.</p>
+
+<h2>How PAM works</h2>
+<p>PAM (Pluggable Authentication Modules) is how Linux programs such as <code>sudo</code> or the login screen ask “is this really the user?” without each program implementing passwords itself. The program calls <code>libpam</code>. <code>libpam</code> reads a config file for that service and loads a stack of shared libraries (<code>.so</code> modules) <em>into the program’s own process</em>. Each module returns a code such as <code>PAM_SUCCESS</code> or <code>PAM_AUTH_ERR</code>.</p>
+<p>A <strong>control flag</strong> on each line says how much that module’s answer counts:</p>
+<ul>
+  <li><code>optional</code>: the result usually does not decide anything. The next module, here the password prompt, still decides.</li>
+  <li><code>sufficient</code>: success ends authentication immediately, and failure moves on to the next module.</li>
+</ul>
+<p>My module is still <code>optional</code>, on purpose. While I am developing it, a bug in my code cannot lock me out or let anyone in, because the password is still required.</p>
+
+<h2>Design choice: a tiny C module and a separate helper</h2>
+<p>The simplest design would load OpenCV inside the PAM module. I chose not to. A PAM module runs inside <code>sudo</code>, a privileged process. Putting a large library stack (OpenCV, ONNX runtime, NumPy, Python) into that process means trusting a lot of code I did not write, in the most sensitive place on the machine.</p>
+<p>So the module in C, <code>pam_faceauth</code>, is small. It parses its options, checks the service and user, and runs a <strong>root-owned helper</strong> installed in <code>/opt/face-auth</code> with its own virtual environment. The helper does the ML work and reports back only through its exit code.</p>
+<p>The options are parsed strictly (<code>user=</code>, <code>service=</code>, <code>helper=</code>, <code>verbose=</code>). An unknown or malformed option is an error, not something to ignore. A typo in a security config should fail loudly.</p>
+
+<h2>Running the helper safely with fork and execve</h2>
+<p>Starting a child process from inside <code>sudo</code> takes more care than calling <code>system()</code>. Here is the idea, simplified from the real module:</p>
+<p class="code-label">Simplified sketch of the child-process setup</p>
+<pre><code>pid_t pid = fork();
+if (pid == 0) {                       <span class="c">/* child */</span>
+    setpgid(0, 0);                    <span class="c">/* own process group, so we can kill it all */</span>
+    <span class="c">/* full root identity: real, effective and saved IDs all 0 */</span>
+    if (setgroups(0, NULL) || setresgid(0, 0, 0) || setresuid(0, 0, 0))
+        _exit(127);
+    int null = open("/dev/null", O_RDWR);
+    dup2(null, 0); dup2(null, 1); dup2(null, 2);   <span class="c">/* no terminal access */</span>
+    char *envp[] = { "PATH=/usr/bin:/bin", NULL }; <span class="c">/* minimal environment */</span>
+    execve(helper_path, argv, envp);
+    _exit(127);                       <span class="c">/* exec failed */</span>
+}</code></pre>
+<p>Each line has a reason:</p>
+<ul>
+  <li><strong>Standard input, output and error go to <code>/dev/null</code></strong> (with <code>dup2</code>), so the helper cannot read from or write to the user’s terminal in the middle of a <code>sudo</code> prompt.</li>
+  <li><strong>A minimal environment</strong>, because the user controls the environment <code>sudo</code> was started with. Variables like <code>PYTHONPATH</code> or <code>LD_PRELOAD</code> could make a root process load the user’s code.</li>
+  <li><strong>Its own process group</strong>, so a timeout can kill the helper <em>and</em> anything it started.</li>
+</ul>
+
+<h3>Timeouts without zombies</h3>
+<p>If the camera hangs, <code>sudo</code> must not hang with it. The module opens a <code>pidfd</code> for the child (a file descriptor that refers to that exact process) and waits on it with <code>poll</code> for 8 seconds. When the child exits, the descriptor becomes readable.</p>
+<p class="code-label">Simplified sketch of the timeout</p>
+<pre><code>int pfd = pidfd_open(pid, 0);
+struct pollfd p = { .fd = pfd, .events = POLLIN };
+if (poll(&amp;p, 1, 8000) == 0)           <span class="c">/* timed out */</span>
+    kill(-pid, SIGKILL);              <span class="c">/* whole process group */</span>
+waitpid(pid, &amp;status, 0);             <span class="c">/* always reap */</span></code></pre>
+<p>The module always reaps the child, including after a timeout. I checked for leftover zombie or orphan processes after both normal exits and timeouts and found none.</p>
+
+<h3>Default deny</h3>
+<p>The result mapping has exactly one path to success. If the helper ran normally and exited with status 0, the module returns <code>PAM_SUCCESS</code>. Any other outcome is a failure: a crash, a signal, a timeout, exit code 1, 2 or 3, or a failed <code>fork</code>.</p>
+
+<h2>The bug: Python was not running as root</h2>
+<p>Run directly as root, the helper worked. Called through <code>sudo</code>, it failed. The Python process was running as my normal user instead of root, and the helper’s files are root-owned.</p>
+<p>The cause was in how <code>sudo</code> runs while it authenticates. At that point the process’s effective user ID is root, but its <em>real</em> user ID is still mine. My helper was started through a shell launcher, and shells such as bash drop privileges when they see real and effective IDs that differ: they reset the effective ID to the real one. So by the time Python started, it was running as my normal user.</p>
+<p>I proved it before changing anything. Using <code>setpriv</code> to start the helper with that same mixed identity (real ID = me, effective ID = root) reproduced the failure exactly. The fix is the <code>setresuid(0, 0, 0)</code> step in the sketch above: the child gets a clean root identity before <code>execve</code>, so there is nothing left to drop.</p>
+<div class="callout"><strong>After the fix</strong>A match through the real <code>sudo</code> path took 1.42 s, with a score of 0.667.</div>
+<p>The lesson for me was that “runs as root” has three parts: real, effective and saved user IDs. Programs can act on any of them.</p>
+
+<h2>Editing system files without locking myself out</h2>
+<p>A mistake in <code>/etc/pam.d/sudo</code> can break <code>sudo</code> entirely. Before every change I made a backup of the file, kept a root shell open in a separate terminal, and wrote down the exact rollback command. With the module set to <code>optional</code>, even a broken module only costs a password prompt.</p>
+
+<h2>Limits and next steps</h2>
+<div class="callout warn"><strong>Recognition is not liveness</strong>The system checks whether a face <em>looks like</em> mine. It does not yet check that a live person is in front of the camera. A printed photo or a phone screen could probably pass, and that is why it is not trusted on its own yet.</div>
+<ul>
+  <li><strong>Liveness checks</strong> against photo and replay spoofing. This is the next stage.</li>
+  <li><strong>Threshold calibration</strong>: pick the threshold from measured false-accept and false-reject rates (FAR/FRR) instead of a fixed value.</li>
+  <li><strong>Helper path trust check</strong>: verify that the helper and its directory are root-owned and not writable by anyone else before running it.</li>
+  <li>A proper <strong>evaluation</strong>. Only after that would I consider switching from <code>optional</code> to <code>sufficient</code>.</li>
+</ul>
+
+<div class="article-footer">Code: <a href="https://github.com/RED-Mushaf-Ali-Mir/linux-face-auth" target="_blank" rel="noreferrer">RED-Mushaf-Ali-Mir/linux-face-auth</a>. A shorter companion post lists the security rules from this project: <a href="fail-closed.html">Fail closed</a>.</div>
+
+<nav class="article-nav"><a href="nl2bash-baseline.html"><small>Previous</small><strong>← Before fine-tuning, measure</strong></a><a href="fail-closed.html"><small>Next</small><strong>Fail closed →</strong></a></nav>
+</div>
+</article>
+</main>
+<footer class="site-footer"><div class="footer-inner"><span>© 2026 Mushaf Ali Mir</span><div class="footer-links"><a href="../index.html">Home</a><a href="../blog.html">Writing</a></div></div></footer>
+</body>
+</html>
