@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A baseline and a measured pilot run before fine-tuning Qwen2.5-0.5B-Instruct with LoRA to translate English into bash commands.">
+  <title>Before fine-tuning, measure: a baseline and a pilot run for NL2Bash | Mushaf Ali Mir</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css"><script src="../script.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-nav"><nav class="nav-inner" aria-label="Primary navigation"><a class="brand" href="../index.html"><span class="brand-mark">MM</span><span>Mushaf Ali Mir</span></a><button class="menu-button" type="button" aria-label="Open navigation" aria-expanded="false">☰</button><div class="nav-links"><a href="../index.html#about">About</a><a href="../index.html#projects">Projects</a><a href="../blog.html">Writing</a><a href="https://github.com/RED-Mushaf-Ali-Mir" target="_blank" rel="noreferrer">GitHub</a><a class="nav-cta" href="mailto:mushafalimir49@gmail.com">Email me</a></div></nav></header>
+
+<main class="article-shell" id="main">
+<a class="back-link" href="../blog.html">← All writing</a>
+<article>
+<header class="article-header">
+  <p class="kicker">ML systems · Fine-tuning</p>
+  <h1>Before fine-tuning, measure: a baseline and a pilot run for NL2Bash</h1>
+  <p class="article-deck">Before training anything, I measured what the untrained model can do and what one training step costs.</p>
+  <div class="article-meta"><time datetime="2026-12-06">6 December 2026</time><span>8 min read</span><span class="status progress">Project in progress</span></div>
+</header>
+
+<div class="article-body">
+<div class="tldr">
+  <p>In short</p>
+  <ul>
+    <li>Task: turn one English request into one Linux bash command, using Qwen2.5-0.5B-Instruct.</li>
+    <li>The untrained model already gets the format right, but its knowledge is weak: 8.7% exact match, and 0% on hard questions.</li>
+    <li>LoRA trains 8.8M of 494M parameters. A 60-step pilot ran at 0.722 s/step using 1.57 GB of a 15 GB T4.</li>
+    <li>Estimated utilisation is low (about 8.5% MFU). There are no after-training results yet.</li>
+  </ul>
+</div>
+
+<h2>The task, and why a 0.5B model</h2>
+<p>The goal is small and easy to check. Given a request like “find all .log files older than 7 days”, the model should output one bash command and nothing else. I am fine-tuning <strong>Qwen2.5-0.5B-Instruct</strong> in stages: supervised fine-tuning with LoRA first, then preference tuning with DPO, then reinforcement learning with GRPO.</p>
+<p>I chose a 0.5B model because the project is as much about systems as about accuracy. A small model fits on a free Colab T4, so I can afford to measure every run: time per step, tokens per second, memory, and how much of the GPU I am actually using. The model has <strong>494.0M parameters</strong> and takes <strong>1.00 GB</strong> of VRAM in fp16. About 136M of those parameters (roughly 27%) are the token embeddings, which are tied: the input and output layers share one matrix.</p>
+
+<h2>Look at the data first</h2>
+<p>The dataset is <code>liontech/NL2Bash</code> (MIT licence): <strong>40,639</strong> training rows, and <strong>300</strong> test questions split evenly into easy, medium and hard.</p>
+<p>Before choosing a maximum sequence length, I tokenized every request and command pair with the Qwen tokenizer. The 99th percentile was <strong>88 tokens</strong>. I kept rows with at most 88 tokens, which left <strong>40,249</strong> rows, so only 0.96% were dropped. Adding the chat template’s extra tokens gives a maximum length of 120, so nothing is ever truncated.</p>
+<p>This matters for cost. Padding every example to a large default like 512 would spend most of each batch’s compute on padding. A length taken from the data keeps batches small and fast.</p>
+
+<h2>LoRA in plain words</h2>
+<p>Full fine-tuning updates all 494M weights. LoRA (low-rank adaptation) freezes them and learns a small correction next to each chosen weight matrix <em>W</em>. The correction is the product of two thin matrices:</p>
+<div class="formula">W′ = W + (α / r) · B A, &nbsp; where A is r × d<sub>in</sub> and B is d<sub>out</sub> × r</div>
+<p>With rank <em>r</em> = 16, each correction has far fewer numbers than <em>W</em> itself. I apply it to all attention and MLP projections with α = 32 and dropout 0.05. That gives <strong>8.8M trainable parameters, about 1.75% of the model</strong>.</p>
+<p>The loss is computed only on the assistant’s command, not on the prompt. The model should learn to write commands, not to predict the user’s question.</p>
+
+<h2>The baseline</h2>
+<p>The untrained model, with greedy decoding, on all 300 test questions:</p>
+<div class="table-wrap">
+<table class="data-table">
+  <thead><tr><th>Difficulty</th><th class="num">Exact match</th><th class="num">Same command</th></tr></thead>
+  <tbody>
+    <tr><td>Easy</td><td class="num">21.0%</td><td class="num">39.0%</td></tr>
+    <tr><td>Medium</td><td class="num">5.0%</td><td class="num">47.0%</td></tr>
+    <tr><td>Hard</td><td class="num">0.0%</td><td class="num">53.0%</td></tr>
+    <tr class="total"><td>All</td><td class="num">8.7%</td><td class="num">46.3%</td></tr>
+  </tbody>
+  <caption>Qwen2.5-0.5B-Instruct before any training. 100 questions per difficulty level.</caption>
+</table>
+</div>
+<p>Three things stand out:</p>
+<ul>
+  <li><strong>The format is already right.</strong> Every answer was a bare command, with no code fences and no explanations, so fine-tuning does not need to teach the output format. Any improvement has to come from knowledge.</li>
+  <li><strong>The model often picks the right tool but not the right command.</strong> Almost half of the answers use the same command as the reference, but very few match it exactly. Flags, arguments and pipelines are where it fails.</li>
+  <li><strong>Hard questions get 0% exact match.</strong> That is where training has the most room to help.</li>
+</ul>
+<p>Inference took <strong>15.2 s for 300 questions</strong> (about 20 per second) with a peak of <strong>1.23 GB</strong> of VRAM.</p>
+
+<h2>The pilot run, as a systems experiment</h2>
+<p>Before a full run, I trained for 60 steps with batch size 32, learning rate 2×10⁻⁴ on a cosine schedule, in fp16. The goal was not a better model. It was to check that the loss goes down and to measure what one step costs.</p>
+<div class="table-wrap">
+<table class="data-table">
+  <thead><tr><th>Measurement</th><th class="num">Value</th></tr></thead>
+  <tbody>
+    <tr><td>Training loss</td><td class="num">1.64 (step 10) → 1.34 (step 50)</td></tr>
+    <tr><td>Time per step (steady)</td><td class="num">0.722 s</td></tr>
+    <tr><td>Throughput</td><td class="num">≈ 44 samples/s · ≈ 2,790 real tokens/s</td></tr>
+    <tr><td>Peak VRAM</td><td class="num">1.57 GB of 15 GB</td></tr>
+    <tr><td>Estimated full epoch</td><td class="num">≈ 15 minutes</td></tr>
+  </tbody>
+  <caption>60-step pilot on a Colab T4. “Real tokens” excludes padding.</caption>
+</table>
+</div>
+
+<h3>Why the utilisation is low</h3>
+<p>Model FLOPs utilisation (MFU) compares the useful arithmetic the model does with what the GPU could do at its peak. A forward pass costs about 2 FLOPs per parameter per token. Backpropagating through the frozen weights costs about 2 more. Because those weights are frozen, their weight-gradients are never computed, so there is no third pass. That gives roughly 4 × 494M × 2,790 ≈ 5.5 TFLOP/s, against the T4’s fp16 tensor-core peak of about 65 TFLOP/s:</p>
+<div class="formula">MFU ≈ 5.5 / 65 ≈ 8.5%</div>
+<p>This is only an estimate, but it is clearly low. My working explanation is that the run is <strong>launch-bound</strong>. The matrices in a 0.5B model are small and the sequences are short (at most 120 tokens), so each GPU kernel finishes quickly. The GPU then spends a large share of its time waiting for the next kernel to be launched instead of doing arithmetic. The 1.57 GB peak out of 15 GB also shows that memory is not the limit.</p>
+<div class="callout"><strong>What this suggests</strong>A larger batch should use the GPU better, because there would be more work per kernel launch and the memory is available. That is a hypothesis, and the next experiment tests it.</div>
+
+<h2>Limits and next steps</h2>
+<ul>
+  <li><strong>Batch-size sweep</strong>: measure s/step, tokens/s, VRAM and MFU across batch sizes before choosing one.</li>
+  <li><strong>Full training run</strong>, then the same 300-question evaluation. Until then there is no after-training accuracy, and I will not guess one.</li>
+  <li><strong>DPO, then GRPO</strong>. GRPO is interesting here because a bash command can be checked automatically.</li>
+  <li>“Exact match” is strict. Two different commands can do the same thing, so a fairer metric would compare what the commands do. I would like to add that.</li>
+</ul>
+
+<div class="article-footer">Stack: PyTorch, Hugging Face Transformers, TRL, PEFT and Datasets on Google Colab (T4). The repository is not public yet; I will link it here when it is.</div>
+
+<nav class="article-nav"><a href="asyncio-load-balancer.html"><small>Previous</small><strong>← A load balancer from an echo server up</strong></a><a href="pam-face-login.html"><small>Next</small><strong>Teaching sudo to recognise my face →</strong></a></nav>
+</div>
+</article>
+</main>
+<footer class="site-footer"><div class="footer-inner"><span>© 2026 Mushaf Ali Mir</span><div class="footer-links"><a href="../index.html">Home</a><a href="../blog.html">Writing</a></div></div></footer>
+</body>
+</html>
