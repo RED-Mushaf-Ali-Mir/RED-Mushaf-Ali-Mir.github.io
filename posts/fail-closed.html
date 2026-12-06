@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Five security rules learned while writing a PAM authentication module in C: default deny, guard clauses, root-owned files, timeouts and a password fallback.">
+  <title>Fail closed: security rules I learned building an auth module | Mushaf Ali Mir</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css"><script src="../script.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-nav"><nav class="nav-inner" aria-label="Primary navigation"><a class="brand" href="../index.html"><span class="brand-mark">MM</span><span>Mushaf Ali Mir</span></a><button class="menu-button" type="button" aria-label="Open navigation" aria-expanded="false">☰</button><div class="nav-links"><a href="../index.html#about">About</a><a href="../index.html#projects">Projects</a><a href="../blog.html">Writing</a><a href="https://github.com/RED-Mushaf-Ali-Mir" target="_blank" rel="noreferrer">GitHub</a><a class="nav-cta" href="mailto:mushafalimir49@gmail.com">Email me</a></div></nav></header>
+
+<main class="article-shell" id="main">
+<a class="back-link" href="../blog.html">← All writing</a>
+<article>
+<header class="article-header">
+  <p class="kicker">Systems · Security</p>
+  <h1>Fail closed: security rules I learned building an auth module</h1>
+  <p class="article-deck">Five rules from writing a PAM module for <code>sudo</code>. Each one came from asking what happens when something goes wrong.</p>
+  <div class="article-meta"><time datetime="2026-12-06">6 December 2026</time><span>4 min read</span><span>Companion to the <a href="pam-face-login.html">face login post</a></span></div>
+</header>
+
+<div class="article-body">
+<p>Most code is written for the case where things work. Authentication code has to be written for the case where they do not. While building <a href="pam-face-login.html">face login for <code>sudo</code></a>, I kept coming back to the same question: <em>if this step fails in a way I did not expect, does the system let someone in?</em> These are the rules that came out of it.</p>
+
+<h2>1. Default deny</h2>
+<p>There should be exactly one way to succeed, and everything else should be failure. My module returns success only if the helper ran normally and exited with status 0. A crash, a signal, a timeout, an unknown exit code or a failed <code>fork</code> all count as “no”.</p>
+<p class="code-label">The shape of the check</p>
+<pre><code>if (ran_ok &amp;&amp; WIFEXITED(status) &amp;&amp; WEXITSTATUS(status) == 0)
+    return PAM_SUCCESS;
+return PAM_AUTH_ERR;    <span class="c">/* everything else */</span></code></pre>
+<p>The opposite style lists the bad cases and allows the rest. It fails <em>open</em> the first time a case appears that nobody listed.</p>
+
+<h2>2. Guard clauses, checked early</h2>
+<p>Every input is checked at the top of the function, and the function returns immediately when one is wrong: the service name, the user, the helper path, each config option. An unknown option is an error, not a warning. A typo like <code>helpr=</code> should stop the module, not be skipped quietly while the module runs with defaults.</p>
+
+<h2>3. Anything root runs must be root-owned</h2>
+<p>If a root process runs a file that a normal user can edit, that user can make root run whatever they want. The helper and its virtual environment live in <code>/opt/face-auth</code> and are owned by root. The face embeddings file has mode <code>600</code>, readable only by its owner. The next step is for the module to <em>check</em> this before every run, instead of trusting that the install was done correctly.</p>
+
+<h2>4. Everything has a timeout</h2>
+<p>A camera can hang, and a model can stall. Without a limit, <code>sudo</code> waits forever. The module waits at most 8 seconds using a <code>pidfd</code> and <code>poll</code>. On timeout it kills the helper’s whole process group and still reaps it, so a hang never turns into a zombie process or a stuck terminal.</p>
+
+<h2>5. Keep a way back</h2>
+<p>A new authentication method should be added next to the old one, not instead of it. The module runs as <code>optional</code>, so the password still decides. While editing PAM files I kept a backup, a root shell open in another terminal, and a written rollback command. A mistake costs one password prompt, not a locked machine.</p>
+
+<div class="callout"><strong>The common thread</strong>Each rule answers “what if this goes wrong?” before “does this work?”. When the system is unsure, the answer is no.</div>
+
+<nav class="article-nav"><a href="pam-face-login.html"><small>Previous</small><strong>← Teaching sudo to recognise my face</strong></a><a href="../blog.html"><small>Back to</small><strong>All writing →</strong></a></nav>
+</div>
+</article>
+</main>
+<footer class="site-footer"><div class="footer-inner"><span>© 2026 Mushaf Ali Mir</span><div class="footer-links"><a href="../index.html">Home</a><a href="../blog.html">Writing</a></div></div></footer>
+</body>
+</html>
