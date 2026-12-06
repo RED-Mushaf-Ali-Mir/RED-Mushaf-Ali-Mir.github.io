@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Building a Python asyncio reverse proxy with round robin, least connections and IP-hash balancing, starting from a blocking TCP echo server.">
+  <title>Building a load balancer from a TCP echo server up | Mushaf Ali Mir</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css"><script src="../script.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-nav"><nav class="nav-inner" aria-label="Primary navigation"><a class="brand" href="../index.html"><span class="brand-mark">MM</span><span>Mushaf Ali Mir</span></a><button class="menu-button" type="button" aria-label="Open navigation" aria-expanded="false">☰</button><div class="nav-links"><a href="../index.html#about">About</a><a href="../index.html#projects">Projects</a><a href="../blog.html">Writing</a><a href="https://github.com/RED-Mushaf-Ali-Mir" target="_blank" rel="noreferrer">GitHub</a><a class="nav-cta" href="mailto:mushafalimir49@gmail.com">Email me</a></div></nav></header>
+
+<main class="article-shell" id="main">
+<a class="back-link" href="../blog.html">← All writing</a>
+<article>
+<header class="article-header">
+  <p class="kicker">Systems · Networks</p>
+  <h1>Building a load balancer from a TCP echo server up</h1>
+  <p class="article-deck">How a course project went from a blocking echo server to an asyncio reverse proxy with three balancing algorithms, and why health checks come next.</p>
+  <div class="article-meta"><time datetime="2026-12-06">6 December 2026</time><span>7 min read</span><span>CS3001 Computer Networks · team lead</span><span class="status progress">Project in progress</span></div>
+</header>
+
+<div class="article-body">
+<div class="tldr">
+  <p>In short</p>
+  <ul>
+    <li>A three-person networks project. I lead the team and build the proxy core.</li>
+    <li>The path so far: a blocking echo server, then an asyncio server, then a reverse proxy with round robin, least connections and IP-hash.</li>
+    <li>The proxy returns 502 when the chosen backend cannot be reached and 503 when no backend is healthy.</li>
+    <li>No benchmark numbers yet. Health checks and measurements are the next stage.</li>
+  </ul>
+</div>
+
+<h2>Start with the simplest server</h2>
+<p>The first version was a blocking TCP echo server: accept a connection, read bytes, send them back. It is useful because it makes the main problem obvious. While the server handles one client, every other client waits.</p>
+<p>The next version used Python’s <code>asyncio</code>. Here one thread runs an <em>event loop</em> that switches between connections whenever one of them is waiting for the network. My first attempt kept a <code>time.sleep()</code> call to simulate slow work, and the whole server froze. <code>time.sleep</code> blocks the thread, and the thread <em>is</em> the event loop. The non-blocking version is <code>await asyncio.sleep()</code>, which gives control back to the loop while waiting.</p>
+<div class="callout"><strong>The rule I took from this</strong>In asyncio, anything that blocks the thread blocks every connection. A slow call has to be awaited, or moved off the loop.</div>
+
+<h2>What a reverse proxy does</h2>
+<p>A reverse proxy sits in front of several backend servers. The client connects only to the proxy. For each request the proxy chooses a backend, opens a second connection to it, forwards the request and sends the reply back to the client. The client never needs to know how many backends exist.</p>
+<ol class="flow" aria-label="Request path">
+  <li>Client</li>
+  <li class="accent">Proxy<small>chooses a backend</small></li>
+  <li>Backend A<small>0 ms delay</small></li>
+  <li>Backend B<small>100 ms delay</small></li>
+  <li>Backend C<small>500 ms delay</small></li>
+</ol>
+<p class="figure-note">For testing I wrote a development backend with a configurable delay (0, 100 or 500 ms), to simulate servers of uneven speed.</p>
+<p class="code-label">Simplified sketch of the proxy’s core</p>
+<pre><code>async def handle(client_reader, client_writer):
+    backend = balancer.pick(client_addr)        <span class="c"># round robin / leastconn / iphash</span>
+    if backend is None:
+        return await reply(client_writer, 503)  <span class="c"># no healthy backend</span>
+    try:
+        r, w = await asyncio.open_connection(backend.host, backend.port)
+    except OSError:
+        return await reply(client_writer, 502)  <span class="c"># backend unreachable</span>
+    backend.active += 1
+    try:
+        await forward(client_reader, w)         <span class="c"># request → backend</span>
+        await forward(r, client_writer)         <span class="c"># response → client</span>
+    finally:
+        backend.active -= 1</code></pre>
+
+<h2>Three ways to choose a backend</h2>
+<p>The algorithm is chosen with <code>--algo roundrobin|leastconn|iphash</code>, and the backend list is in <code>config.yaml</code>.</p>
+<h3>Round robin</h3>
+<p>Take the backends in turn: A, B, C, A, B, C… It is simple and fair when all servers are equally fast. With my test backends it is not ideal: C takes 500 ms per request but still gets a third of the traffic.</p>
+<h3>Least connections</h3>
+<p>Send each new request to the backend with the fewest requests in progress. If A has 1 open request, B has 2 and C has 4 (because it is slow and requests pile up), the next request goes to A. This adapts to uneven speed without any configuration, because slow servers keep more requests open.</p>
+<h3>IP-hash</h3>
+<p>Hash the client’s IP address and use it to choose a backend: <code>backends[hash(ip) % n]</code>. The same client always reaches the same backend, which helps when a server keeps per-client state. The downside is that if <em>n</em> changes, for example when a backend goes down, many clients move to a different server at once.</p>
+
+<h2>502 versus 503</h2>
+<p>These two errors are easy to mix up, and they mean different things:</p>
+<ul>
+  <li><strong>502 Bad Gateway</strong>: the proxy chose a backend, but could not connect to it or got no valid response. The failure is in that specific upstream server.</li>
+  <li><strong>503 Service Unavailable</strong>: the proxy has no backend it considers healthy, so it does not try at all.</li>
+</ul>
+<p>The difference tells whoever is debugging where to look: at one broken server, or at the pool as a whole.</p>
+
+<h2>Why health checks are next</h2>
+<p>Right now the proxy learns that a backend is down only when a real client request fails, and that client gets a 502. <strong>Active health checks</strong> fix this. The proxy will ask each backend <code>GET /health</code> every second and mark it down after 3 failures in a row. Requests then avoid it before any user sees an error, and the backend rejoins the rotation once it recovers.</p>
+
+<h2>The connection to ML systems</h2>
+<p>Serving a model at scale is the same problem with more expensive requests. Requests are routed across several model replicas. Some requests are slow (long prompts, long outputs), so least-connections-style routing matters. The number to watch is <strong>tail latency</strong> (p95, p99), not the average, because a few slow responses are what users notice. I want to understand this with a small proxy first, where I can see every request.</p>
+
+<h2>Limits and next steps</h2>
+<p>There are no performance numbers in this post because I have not run the benchmarks yet. The roadmap:</p>
+<ul>
+  <li>Active health checks (<code>GET /health</code> every 1 s, down after 3 failures).</li>
+  <li>Keep-alive connections and dynamic weights.</li>
+  <li>A routed test topology with <code>tc netem</code> to add real network delay and loss.</li>
+  <li>A comparison against HAProxy.</li>
+  <li>Benchmarks at 50, 200 and 500 concurrent connections, reporting p50, p95 and p99 latency.</li>
+</ul>
+
+<div class="article-footer">Repository: <a href="https://github.com/RED-Mushaf-Ali-Mir/Software-Load-Balancer-With-Health-Checks" target="_blank" rel="noreferrer">Software-Load-Balancer-With-Health-Checks</a>. Team members and their parts are listed in the README.</div>
+
+<nav class="article-nav"><a href="transformer.html"><small>Previous</small><strong>← Decoder-only Transformer</strong></a><a href="nl2bash-baseline.html"><small>Next</small><strong>Before fine-tuning, measure →</strong></a></nav>
+</div>
+</article>
+</main>
+<footer class="site-footer"><div class="footer-inner"><span>© 2026 Mushaf Ali Mir</span><div class="footer-links"><a href="../index.html">Home</a><a href="../blog.html">Writing</a></div></div></footer>
+</body>
+</html>
